@@ -1,0 +1,151 @@
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="hero-text">
+    <h1>
+      Analysez le <span class="accent">sentiment</span><br />
+      de n’importe quel texte&nbsp;!
+    </h1>
+    <p>Grâce à l’IA Gemini, découvrez si votre texte est positif, négatif ou neutre, avec une explication détaillée.</p>
+    <span class="hero-rule" aria-hidden="true"></span>
+  </div>
+
+  <div class="hero-art" aria-hidden="true">
+    <span class="spark spark-1"></span>
+    <span class="spark spark-2"></span>
+    <span class="spark spark-3"></span>
+
+    <span class="bubble bubble-happy">😊</span>
+    <span class="bubble bubble-neutral">😐</span>
+    <span class="bubble bubble-angry">😡</span>
+
+    <div class="laptop">
+      <div class="laptop-screen">
+        <svg class="gemini-star" viewBox="0 0 48 48">
+          <defs>
+            <linearGradient id="starGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#60a5fa" />
+              <stop offset="0.5" stop-color="#a78bfa" />
+              <stop offset="1" stop-color="#f0abfc" />
+            </linearGradient>
+          </defs>
+          <path d="M24 2c1.6 11.4 10.6 20.4 22 22-11.4 1.6-20.4 10.6-22 22-1.6-11.4-10.6-20.4-22-22C13.4 22.4 22.4 13.4 24 2z" fill="url(#starGrad)" />
+        </svg>
+        <span class="laptop-label">Gemini</span>
+      </div>
+      <div class="laptop-base"></div>
+    </div>
+
+    <div class="mug"></div>
+  </div>
+</section>
+
+<!-- ===== Zone de travail ===== -->
+<section class="workspace">
+  <!-- Saisie -->
+  <article class="card input-card">
+    <header class="card-head">
+      <span class="icon-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" /></svg>
+      </span>
+      <h2 id="input-title">Votre texte</h2>
+      <span class="counter" [class.over]="isTooLong()" aria-live="polite">{{ length() }} / {{ maxLength }}</span>
+    </header>
+
+    <label class="sr-only" for="text-input">Texte à analyser</label>
+    <textarea
+      #textarea
+      id="text-input"
+      rows="6"
+      [value]="text()"
+      (input)="onInput($event)"
+      (keydown)="onKeydown($event)"
+      [disabled]="loading()"
+      [class.invalid]="!!validation()"
+      [attr.aria-invalid]="!!validation()"
+      aria-describedby="text-help"
+      placeholder="Écrivez votre texte ici…&#10;(ex : Ce produit est excellent !)"
+    ></textarea>
+
+    @if (validation()) {
+      <p class="field-error" role="alert">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="currentColor" /><path d="M12 7v6M12 16.5v.01" stroke="#fff" stroke-width="2.4" stroke-linecap="round" /></svg>
+        {{ validation() }}
+      </p>
+    }
+
+    <div class="toolbar">
+      <div class="examples">
+        <span class="examples-label">Exemples&nbsp;:</span>
+        @for (ex of examples; track ex.label) {
+          <button type="button" class="example-chip" (click)="useExample(ex.text)" [disabled]="loading()">
+            {{ ex.label }}
+          </button>
+        }
+      </div>
+      @if (text().length > 0 || result() || error()) {
+        <button type="button" class="link-btn" (click)="clear()">Effacer</button>
+      }
+    </div>
+
+    <button type="button" class="btn-analyze" (click)="analyze()" [disabled]="loading()">
+      @if (loading()) {
+        <span class="spinner" aria-hidden="true"></span>
+        Analyse en cours…
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m4 20 11-11M13 7l2 2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          <path d="M17 2.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9zM8 3l.6 1.4L10 5l-1.4.6L8 7l-.6-1.4L6 5l1.4-.6zM20 11l.6 1.4 1.4.6-1.4.6L20 15l-.6-1.4-1.4-.6 1.4-.6z" fill="currentColor" />
+        </svg>
+        Analyser
+        <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      }
+    </button>
+
+    <p class="secure-note" id="text-help">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.8 8 10 4.6-1.2 8-5 8-10v-6z" fill="#10b981" /><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      Vos données sont sécurisées · <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> pour analyser
+    </p>
+  </article>
+
+  <!-- Résultat -->
+  <article class="card result-card" aria-labelledby="result-title">
+    <header class="result-head">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="4.5" height="8" rx="1.2" fill="#34d399" /><rect x="9.75" y="8" width="4.5" height="13" rx="1.2" fill="#10b981" /><rect x="16.5" y="3" width="4.5" height="18" rx="1.2" fill="#059669" /></svg>
+      <h2 id="result-title">Résultat de l’analyse</h2>
+    </header>
+
+    <div class="result-body" aria-live="polite" [attr.aria-busy]="loading()">
+      @if (loading()) {
+        <div class="state state-loading">
+          <div class="pulse-ring"><span>🤖</span></div>
+          <p class="state-title">Gemini analyse votre texte…</p>
+          <div class="skeleton">
+            <span></span>
+            <span></span>
+            <span class="short"></span>
+          </div>
+        </div>
+      } @else if (error()) {
+        <div class="state state-error" role="alert">
+          <div class="error-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3 2 20.5h20z" fill="currentColor" /><path d="M12 9.5v5M12 17.5v.01" stroke="#fff" stroke-width="2.2" stroke-linecap="round" /></svg>
+          </div>
+          <p class="state-title">L’analyse n’a pas pu aboutir</p>
+          <p class="error-message">{{ error() }}</p>
+          <button type="button" class="btn" (click)="analyze()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            Réessayer
+          </button>
+        </div>
+      } @else if (result()) {
+        <app-sentiment-result [result]="result()!" />
+      } @else {
+        <div class="state state-empty">
+          <div class="empty-faces" aria-hidden="true"><span>😊</span><span>😐</span><span>😠</span></div>
+          <p class="state-title">Aucune analyse pour le moment</p>
+          <p class="state-text">Saisissez un texte puis cliquez sur <strong>Analyser</strong> : le sentiment, une explication et les mots-clés s’afficheront ici.</p>
+        </div>
+      }
+    </div>
+  </article>
+</section>

@@ -1,0 +1,39 @@
+<div class="verdict">
+  <div class="ring" aria-hidden="true">
+    <span class="emoji">{{ meta().emoji }}</span>
+  </div>
+
+  <div class="verdict-text">
+    <p class="badge">
+      <span class="badge-icon" aria-hidden="true">
+        @switch (meta().tone) {
+          @case ('positive') {
+            <svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          }
+          @case ('negative') {
+            <svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
+          }
+          @default {
+            <svg viewBox="0 0 24 24"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
+          }
+        }
+      </span>
+      <span class="sr-only">Sentiment détecté :</span>
+      {{ meta().label }}
+    </p>
+    <p class="explication">{{ result().explication }}</p>
+  </div>
+</div>
+
+<section class="keywords" aria-label="Mots-clés détectés">
+  <h3 class="keywords-title"><span aria-hidden="true">💡</span> Mots-clés</h3>
+  @if (result().mots_cles.length > 0) {
+    <ul class="keyword-list">
+      @for (keyword of result().mots_cles; track $index) {
+        <li class="keyword">{{ keyword }}</li>
+      }
+    </ul>
+  } @else {
+    <p class="keywords-empty">Aucun mot-clé significatif détecté.</p>
+  }
+</section>

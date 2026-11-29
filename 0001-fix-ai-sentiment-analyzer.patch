@@ -1,0 +1,574 @@
+From c9a1a2f523c26447169fd217d8b0c2d4d70b8ccb Mon Sep 17 00:00:00 2001
+From: Moodly AI <noreply@moodly.local>
+Date: Sun, 29 Nov 2026 15:35:15 +0100
+Subject: [PATCH] =?UTF-8?q?fix:=20supprime=20=C3=80=20propos=20et=20les=20?=
+ =?UTF-8?q?cartes=20d'atouts,=20UTF-8,=20d=C3=A9lai=2090=20s?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ README.md                                     |   1 -
+ .../src/main/resources/application.properties |   4 +
+ frontend/src/app/app.html                     |   6 -
+ frontend/src/app/app.routes.ts                |   5 -
+ frontend/src/app/core/api.config.ts           |   5 +-
+ .../app/core/services/sentiment.service.ts    |   8 -
+ frontend/src/app/pages/about/about.css        | 209 ------------------
+ frontend/src/app/pages/about/about.html       |  72 ------
+ frontend/src/app/pages/about/about.ts         |  53 -----
+ frontend/src/app/pages/home/home.css          |  41 ----
+ frontend/src/app/pages/home/home.html         |  22 --
+ 11 files changed, 6 insertions(+), 420 deletions(-)
+ delete mode 100644 frontend/src/app/pages/about/about.css
+ delete mode 100644 frontend/src/app/pages/about/about.html
+ delete mode 100644 frontend/src/app/pages/about/about.ts
+
+diff --git a/README.md b/README.md
+index 8b46b38..cb04e31 100644
+--- a/README.md
++++ b/README.md
+@@ -124,7 +124,6 @@ Renvoie `OK` (texte brut). Sert à vérifier que le serveur est en ligne.
+ | Signaler les erreurs | Messages de validation et carte d'erreur avec **Réessayer** |
+ 
+ En plus :
+-- **À propos** : architecture, description du service REST et vérification en direct du serveur (`GET /api/test`).
+ - **Historique** : les 20 dernières analyses, filtrables, avec un bouton pour réanalyser. Elles sont stockées **uniquement dans le navigateur** (`localStorage`), car le backend n'a pas d'endpoint d'historique.
+ - Boutons d'exemples reprenant les 3 phrases de test du cahier des charges.
+ 
+diff --git a/backend/src/main/resources/application.properties b/backend/src/main/resources/application.properties
+index cd792cf..5399ac5 100644
+--- a/backend/src/main/resources/application.properties
++++ b/backend/src/main/resources/application.properties
+@@ -1,6 +1,10 @@
+ spring.application.name=sentiment
+ server.port=8080
+ 
++# Force l'UTF-8 dans les réponses HTTP (accents : é, è, à...)
++server.servlet.encoding.charset=UTF-8
++server.servlet.encoding.force=true
++
+ # Charge le fichier backend/.env (GEMINI_API_KEY=...) s'il existe.
+ # Les variables d'environnement du système restent prioritaires.
+ spring.config.import=optional:file:.env[.properties]
+diff --git a/frontend/src/app/app.html b/frontend/src/app/app.html
+index 7a740af..41276a3 100644
+--- a/frontend/src/app/app.html
++++ b/frontend/src/app/app.html
+@@ -31,12 +31,6 @@
+           <span class="nav-label">Accueil</span>
+         </a>
+       </li>
+-      <li>
+-        <a routerLink="/a-propos" routerLinkActive="active" class="nav-link">
+-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 11v6M12 7.5v.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+-          <span class="nav-label">À propos</span>
+-        </a>
+-      </li>
+       <li>
+         <a routerLink="/historique" routerLinkActive="active" class="nav-link">
+           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path d="M3 4v4.5h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+diff --git a/frontend/src/app/app.routes.ts b/frontend/src/app/app.routes.ts
+index e829b49..fb27e2d 100644
+--- a/frontend/src/app/app.routes.ts
++++ b/frontend/src/app/app.routes.ts
+@@ -3,11 +3,6 @@ import { HomePage } from './pages/home/home';
+ 
+ export const routes: Routes = [
+   { path: '', component: HomePage, title: 'Moodly AI – Analyse de sentiment' },
+-  {
+-    path: 'a-propos',
+-    loadComponent: () => import('./pages/about/about').then((m) => m.AboutPage),
+-    title: 'À propos – Moodly AI',
+-  },
+   {
+     path: 'historique',
+     loadComponent: () => import('./pages/history/history').then((m) => m.HistoryPage),
+diff --git a/frontend/src/app/core/api.config.ts b/frontend/src/app/core/api.config.ts
+index 97eae10..0c60ff3 100644
+--- a/frontend/src/app/core/api.config.ts
++++ b/frontend/src/app/core/api.config.ts
+@@ -2,7 +2,6 @@
+  * Configuration de la communication avec le backend Spring Boot.
+  *
+  * Le backend expose (voir AnalyzeController.java) :
+- *   - GET  /api/test     -> "OK" (texte brut)
+  *   - POST /api/analyze  -> { sentiment, explication, mots_cles } ou { error }
+  *
+  * Le CORS du backend autorise toutes les origines, l'appel direct est donc possible
+@@ -13,5 +12,5 @@ export const API_BASE_URL = 'http://localhost:8080/api';
+ /** Doit rester identique à la limite du backend (AnalyzeController : length() > 1000 -> 400). */
+ export const MAX_TEXT_LENGTH = 1000;
+ 
+-/** Délai maximal d'attente de la réponse du backend (Gemini peut être lent). */
+-export const REQUEST_TIMEOUT_MS = 30_000;
++/** Délai maximal d'attente de la réponse du backend (le 1er appel à Gemini peut être lent). */
++export const REQUEST_TIMEOUT_MS = 90_000;
+diff --git a/frontend/src/app/core/services/sentiment.service.ts b/frontend/src/app/core/services/sentiment.service.ts
+index d40c8cf..2ccdd69 100644
+--- a/frontend/src/app/core/services/sentiment.service.ts
++++ b/frontend/src/app/core/services/sentiment.service.ts
+@@ -34,14 +34,6 @@ export class SentimentService {
+     );
+   }
+ 
+-  /** GET /api/test – vérifie que le backend répond ("OK"). */
+-  ping(): Observable<boolean> {
+-    return this.http.get(`${API_BASE_URL}/test`, { responseType: 'text' }).pipe(
+-      timeout(5_000),
+-      map((body) => body.trim() === 'OK'),
+-    );
+-  }
+-
+   /** Vérifie que la réponse respecte bien le format attendu. */
+   private validate(res: AnalyzeResponse | null): AnalyzeResponse {
+     if (
+diff --git a/frontend/src/app/pages/about/about.css b/frontend/src/app/pages/about/about.css
+deleted file mode 100644
+index 7033d62..0000000
+--- a/frontend/src/app/pages/about/about.css
++++ /dev/null
+@@ -1,209 +0,0 @@
+-:host {
+-  display: block;
+-  max-width: 1080px;
+-  margin-inline: auto;
+-}
+-
+-.status-card {
+-  display: flex;
+-  align-items: center;
+-  gap: 16px;
+-  padding: 18px 24px;
+-  margin-bottom: 36px;
+-}
+-.status-dot {
+-  flex: none;
+-  width: 14px;
+-  height: 14px;
+-  border-radius: 50%;
+-  background: var(--neutral);
+-  box-shadow: 0 0 0 6px var(--neutral-soft);
+-}
+-.status-card[data-status='online'] .status-dot {
+-  background: var(--positive);
+-  box-shadow: 0 0 0 6px var(--positive-soft);
+-}
+-.status-card[data-status='offline'] .status-dot {
+-  background: var(--negative);
+-  box-shadow: 0 0 0 6px var(--negative-soft);
+-}
+-.status-text {
+-  flex: 1;
+-  display: flex;
+-  flex-direction: column;
+-}
+-.status-text strong {
+-  color: var(--ink);
+-}
+-.status-text span {
+-  color: var(--muted);
+-  font-size: 0.95rem;
+-  word-break: break-word;
+-}
+-
+-.block {
+-  margin-bottom: 40px;
+-}
+-.block h2 {
+-  margin: 0 0 18px;
+-  font-size: 1.45rem;
+-}
+-
+-.archi {
+-  display: grid;
+-  grid-template-columns: 1fr auto 1fr auto 1fr;
+-  align-items: center;
+-  gap: 12px;
+-}
+-.node {
+-  display: flex;
+-  flex-direction: column;
+-  align-items: center;
+-  gap: 4px;
+-  padding: 22px 18px;
+-  text-align: center;
+-  border-radius: 20px;
+-  background: rgba(255, 255, 255, 0.92);
+-  box-shadow: var(--shadow-sm);
+-  border-top: 4px solid var(--violet-500);
+-  height: 100%;
+-}
+-.node:last-child {
+-  border-top-color: var(--blue-500);
+-}
+-.node-icon {
+-  font-size: 2rem;
+-}
+-.node strong {
+-  color: var(--ink);
+-}
+-.node span {
+-  color: var(--violet-700);
+-  font-weight: 600;
+-  font-size: 0.92rem;
+-}
+-.node small {
+-  color: var(--muted);
+-}
+-.link {
+-  position: relative;
+-  width: 90px;
+-  height: 2px;
+-  background: repeating-linear-gradient(90deg, var(--violet-500) 0 8px, transparent 8px 14px);
+-}
+-.link::after {
+-  content: '';
+-  position: absolute;
+-  right: -2px;
+-  top: -5px;
+-  border: 6px solid transparent;
+-  border-left-color: var(--violet-500);
+-}
+-.link span {
+-  position: absolute;
+-  top: -26px;
+-  left: 50%;
+-  transform: translateX(-50%);
+-  white-space: nowrap;
+-  font-size: 0.75rem;
+-  font-weight: 700;
+-  color: var(--violet-700);
+-}
+-
+-.endpoints {
+-  display: grid;
+-  grid-template-columns: 1fr 1fr;
+-  gap: 24px;
+-}
+-.endpoint {
+-  padding: 22px 24px;
+-  min-width: 0;
+-}
+-.endpoint p {
+-  margin: 0 0 12px;
+-}
+-.endpoint h3 {
+-  margin: 4px 0 10px;
+-  font-size: 1rem;
+-}
+-.endpoint-line {
+-  display: flex;
+-  align-items: center;
+-  gap: 10px;
+-}
+-.endpoint-line code {
+-  font-size: 1.05rem;
+-  font-weight: 700;
+-  color: var(--ink);
+-}
+-.method {
+-  padding: 3px 10px;
+-  border-radius: 8px;
+-  color: #fff;
+-  font-size: 0.8rem;
+-  font-weight: 800;
+-  letter-spacing: 0.04em;
+-}
+-.method.post {
+-  background: var(--violet-600);
+-}
+-.method.get {
+-  background: var(--positive);
+-}
+-pre {
+-  margin: 0 0 12px;
+-  padding: 14px 16px;
+-  border-radius: 12px;
+-  background: #1e1b4b;
+-  color: #e0e7ff;
+-  font-size: 0.85rem;
+-  line-height: 1.55;
+-  overflow-x: auto;
+-}
+-code {
+-  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+-}
+-.notes {
+-  margin: 0;
+-  padding-left: 20px;
+-  color: var(--text);
+-}
+-.notes li + li {
+-  margin-top: 6px;
+-}
+-.notes code {
+-  padding: 1px 6px;
+-  border-radius: 6px;
+-  background: var(--violet-50);
+-  color: var(--violet-700);
+-}
+-
+-@media (max-width: 900px) {
+-  .archi {
+-    grid-template-columns: 1fr;
+-  }
+-  .link {
+-    width: 2px;
+-    height: 46px;
+-    margin: 0 auto;
+-    background: repeating-linear-gradient(180deg, var(--violet-500) 0 8px, transparent 8px 14px);
+-  }
+-  .link::after {
+-    right: -5px;
+-    top: auto;
+-    bottom: -4px;
+-    border-left-color: transparent;
+-    border-top-color: var(--violet-500);
+-  }
+-  .link span {
+-    top: 50%;
+-    left: 16px;
+-    transform: translateY(-50%);
+-  }
+-  .endpoints {
+-    grid-template-columns: 1fr;
+-  }
+-  .status-card {
+-    flex-wrap: wrap;
+-  }
+-}
+diff --git a/frontend/src/app/pages/about/about.html b/frontend/src/app/pages/about/about.html
+deleted file mode 100644
+index 163e8e5..0000000
+--- a/frontend/src/app/pages/about/about.html
++++ /dev/null
+@@ -1,72 +0,0 @@
+-<h1 class="page-title">À propos de Moodly AI</h1>
+-<p class="page-subtitle">
+-  Application web d’analyse de sentiment réalisée dans le cadre du projet SOA&nbsp;: consommation et test d’un service
+-  Web REST basé sur l’intelligence artificielle (Google Gemini API).
+-</p>
+-
+-<!-- État du serveur -->
+-<section class="card status-card" [attr.data-status]="status()">
+-  <span class="status-dot" aria-hidden="true"></span>
+-  <div class="status-text">
+-    <strong>Serveur backend</strong>
+-    <span>
+-      @switch (status()) {
+-        @case ('checking') { Vérification en cours… }
+-        @case ('online') { Connecté – {{ apiUrl }}/test a répondu « OK » }
+-        @case ('offline') { Injoignable – démarrez le backend Spring Boot sur le port 8080 }
+-      }
+-    </span>
+-  </div>
+-  <button type="button" class="btn" (click)="checkServer()" [disabled]="status() === 'checking'">Revérifier</button>
+-</section>
+-
+-<!-- Architecture -->
+-<section class="block">
+-  <h2>Architecture orientée services</h2>
+-  <div class="archi" role="list">
+-    <div class="node" role="listitem">
+-      <span class="node-icon" aria-hidden="true">🖥️</span>
+-      <strong>Interface utilisateur</strong>
+-      <span>Angular · TypeScript</span>
+-      <small>Saisie du texte et affichage du résultat</small>
+-    </div>
+-    <div class="link" aria-hidden="true"><span>HTTP · JSON</span></div>
+-    <div class="node" role="listitem">
+-      <span class="node-icon" aria-hidden="true">⚙️</span>
+-      <strong>Partie serveur</strong>
+-      <span>Spring Boot · Java 17</span>
+-      <small>Valide la requête, protège la clé API, appelle Gemini</small>
+-    </div>
+-    <div class="link" aria-hidden="true"><span>HTTPS · JSON</span></div>
+-    <div class="node" role="listitem">
+-      <span class="node-icon" aria-hidden="true">✨</span>
+-      <strong>Service Web REST externe</strong>
+-      <span>Google Gemini API</span>
+-      <small>Analyse le texte par intelligence artificielle</small>
+-    </div>
+-  </div>
+-</section>
+-
+-<!-- Endpoint -->
+-<section class="block">
+-  <h2>Service REST consommé par l’interface</h2>
+-  <div class="endpoints">
+-    <div class="card endpoint">
+-      <p class="endpoint-line"><span class="method post">POST</span><code>/api/analyze</code></p>
+-      <p>Analyse le sentiment d’un texte (1 à {{ maxLength }} caractères).</p>
+-      <pre><code>{{ requestExample }}</code></pre>
+-      <pre><code>{{ responseExample }}</code></pre>
+-    </div>
+-    <div class="card endpoint">
+-      <p class="endpoint-line"><span class="method get">GET</span><code>/api/test</code></p>
+-      <p>Vérifie que le serveur est en ligne (réponse texte « OK »).</p>
+-      <h3>Réponses d’erreur</h3>
+-      <pre><code>{{ errorExample }}</code></pre>
+-      <ul class="notes">
+-        <li>Les valeurs possibles de <code>sentiment</code> sont <code>positif</code>, <code>negatif</code> et <code>neutre</code>.</li>
+-        <li>La clé API Gemini est stockée uniquement côté serveur, jamais dans l’interface.</li>
+-        <li>L’historique est conservé localement dans votre navigateur.</li>
+-      </ul>
+-    </div>
+-  </div>
+-</section>
+diff --git a/frontend/src/app/pages/about/about.ts b/frontend/src/app/pages/about/about.ts
+deleted file mode 100644
+index ce57acd..0000000
+--- a/frontend/src/app/pages/about/about.ts
++++ /dev/null
+@@ -1,53 +0,0 @@
+-import { Component, DestroyRef, inject, signal } from '@angular/core';
+-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+-import { API_BASE_URL, MAX_TEXT_LENGTH } from '../../core/api.config';
+-import { SentimentService } from '../../core/services/sentiment.service';
+-
+-type ServerStatus = 'checking' | 'online' | 'offline';
+-
+-@Component({
+-  selector: 'app-about',
+-  templateUrl: './about.html',
+-  styleUrl: './about.css',
+-})
+-export class AboutPage {
+-  private readonly sentimentService = inject(SentimentService);
+-  private readonly destroyRef = inject(DestroyRef);
+-
+-  protected readonly apiUrl = API_BASE_URL;
+-  protected readonly maxLength = MAX_TEXT_LENGTH;
+-  protected readonly status = signal<ServerStatus>('checking');
+-
+-  protected readonly requestExample = `POST ${API_BASE_URL}/analyze
+-Content-Type: application/json
+-
+-{ "text": "Ce produit est excellent, je suis très satisfait." }`;
+-
+-  protected readonly responseExample = `HTTP/1.1 200 OK
+-{
+-  "sentiment": "positif",
+-  "explication": "Le texte exprime une satisfaction claire.",
+-  "mots_cles": ["excellent", "très satisfait"]
+-}`;
+-
+-  protected readonly errorExample = `HTTP/1.1 400 Bad Request
+-{ "error": "Texte vide" }
+-
+-HTTP/1.1 503 Service Unavailable
+-{ "error": "Gemini indisponible : ..." }`;
+-
+-  constructor() {
+-    this.checkServer();
+-  }
+-
+-  protected checkServer(): void {
+-    this.status.set('checking');
+-    this.sentimentService
+-      .ping()
+-      .pipe(takeUntilDestroyed(this.destroyRef))
+-      .subscribe({
+-        next: (ok) => this.status.set(ok ? 'online' : 'offline'),
+-        error: () => this.status.set('offline'),
+-      });
+-  }
+-}
+diff --git a/frontend/src/app/pages/home/home.css b/frontend/src/app/pages/home/home.css
+index c385093..0e3b715 100644
+--- a/frontend/src/app/pages/home/home.css
++++ b/frontend/src/app/pages/home/home.css
+@@ -523,40 +523,6 @@ kbd {
+   color: var(--negative-ink);
+ }
+ 
+-/* ================= Atouts ================= */
+-.features {
+-  display: grid;
+-  grid-template-columns: repeat(4, 1fr);
+-  gap: 24px;
+-  margin-top: 40px;
+-}
+-.feature {
+-  display: flex;
+-  align-items: center;
+-  gap: 16px;
+-  padding: 18px 24px;
+-  border-radius: 20px;
+-  background: rgba(255, 255, 255, 0.7);
+-  border: 1px solid rgba(255, 255, 255, 0.95);
+-  box-shadow: var(--shadow-sm);
+-}
+-.feature p {
+-  margin: 0;
+-  color: var(--ink);
+-  font-weight: 500;
+-  line-height: 1.35;
+-}
+-.feature-icon {
+-  flex: none;
+-  font-size: 2.2rem;
+-  line-height: 1;
+-}
+-.feature-icon svg {
+-  width: 40px;
+-  height: 40px;
+-  display: block;
+-}
+-
+ /* ================= Animations ================= */
+ @keyframes float {
+   0%,
+@@ -598,9 +564,6 @@ kbd {
+ 
+ /* ================= Responsive ================= */
+ @media (max-width: 1100px) {
+-  .features {
+-    grid-template-columns: repeat(2, 1fr);
+-  }
+   .laptop {
+     width: 250px;
+     right: 14%;
+@@ -648,8 +611,4 @@ kbd {
+     min-height: 56px;
+     font-size: 1.15rem;
+   }
+-  .features {
+-    grid-template-columns: 1fr;
+-    gap: 12px;
+-  }
+ }
+diff --git a/frontend/src/app/pages/home/home.html b/frontend/src/app/pages/home/home.html
+index 37f962c..9a9c2c6 100644
+--- a/frontend/src/app/pages/home/home.html
++++ b/frontend/src/app/pages/home/home.html
+@@ -149,25 +149,3 @@
+     </div>
+   </article>
+ </section>
+-
+-<!-- ===== Atouts ===== -->
+-<section class="features" aria-label="Points forts">
+-  <div class="feature">
+-    <span class="feature-icon" aria-hidden="true">⚡</span>
+-    <p>Analyse rapide<br />et intelligente</p>
+-  </div>
+-  <div class="feature">
+-    <span class="feature-icon" aria-hidden="true">
+-      <svg viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.8 8 10 4.6-1.2 8-5 8-10v-6z" fill="#14b8a6" /><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+-    </span>
+-    <p>Clé API Gemini<br />protégée côté serveur</p>
+-  </div>
+-  <div class="feature">
+-    <span class="feature-icon" aria-hidden="true">💎</span>
+-    <p>Résultats détaillés<br />et clairs</p>
+-  </div>
+-  <div class="feature">
+-    <span class="feature-icon" aria-hidden="true">💗</span>
+-    <p>Une expérience<br />moderne et agréable</p>
+-  </div>
+-</section>
+-- 
+2.43.0
+

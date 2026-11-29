@@ -1,0 +1,68 @@
+<header class="head">
+  <div>
+    <h1 class="page-title">Historique des analyses</h1>
+    <p class="page-subtitle">Vos {{ history.count() }} dernières analyses, conservées uniquement dans ce navigateur (20 au maximum).</p>
+  </div>
+  @if (history.count() > 0) {
+    <div class="head-actions">
+      @if (confirmClear()) {
+        <span class="confirm-text">Tout supprimer ?</span>
+        <button type="button" class="btn" (click)="confirmClear.set(false)">Annuler</button>
+      }
+      <button type="button" class="btn btn-danger" (click)="clearAll()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        {{ confirmClear() ? 'Confirmer' : 'Tout effacer' }}
+      </button>
+    </div>
+  }
+</header>
+
+@if (history.count() === 0) {
+  <div class="card empty">
+    <div class="empty-icon" aria-hidden="true">🕘</div>
+    <h2>Aucune analyse enregistrée</h2>
+    <p>Les textes que vous analysez apparaîtront ici avec leur résultat.</p>
+    <a routerLink="/" class="cta">Analyser un texte</a>
+  </div>
+} @else {
+  <div class="filters" role="tablist" aria-label="Filtrer par sentiment">
+    @for (f of filters; track f.value) {
+      <button
+        type="button"
+        role="tab"
+        class="filter"
+        [class.active]="filter() === f.value"
+        [attr.data-filter]="f.value"
+        [attr.aria-selected]="filter() === f.value"
+        (click)="filter.set(f.value)"
+      >
+        {{ f.label }} <span class="filter-count">{{ countFor(f.value) }}</span>
+      </button>
+    }
+  </div>
+
+  @if (visible().length === 0) {
+    <p class="no-match">Aucune analyse ne correspond à ce filtre.</p>
+  }
+
+  <ul class="list">
+    @for (entry of visible(); track entry.id) {
+      <li class="card item">
+        <div class="item-top">
+          <time class="item-date" [attr.datetime]="entry.date">{{ formatDate(entry.date) }}</time>
+          <div class="item-actions">
+            <button type="button" class="btn btn-sm" (click)="reanalyze(entry)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Réanalyser
+            </button>
+            <button type="button" class="btn btn-sm btn-danger icon-only" (click)="remove(entry)" aria-label="Supprimer cette analyse">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+            </button>
+          </div>
+        </div>
+        <blockquote class="item-text">« {{ entry.text }} »</blockquote>
+        <app-sentiment-result [result]="entry.result" [compact]="true" />
+      </li>
+    }
+  </ul>
+}
